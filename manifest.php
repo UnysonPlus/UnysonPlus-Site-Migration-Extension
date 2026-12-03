@@ -11,7 +11,7 @@ $manifest['description'] = __(
 	'fw'
 );
 
-$manifest['version']    = '1.0.34';
+$manifest['version']    = '1.0.35';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 $manifest['thumbnail']  = 'thumbnail.svg';
@@ -34,6 +34,20 @@ $manifest['requires_wp']  = '5.8';
 /**
  * Changelog
  * -----------------------------------------------------------------------------
+ * 1.0.35 - Parallel transfer by default. The transfer ran one request at a time
+ *          unless the connection test had been run first, so a migration started
+ *          without it went serially — and a lone connection sits mostly idle
+ *          between round trips on any real link to a remote destination
+ *          (bandwidth-delay product), which read as "incredibly slow". It now
+ *          defaults to a small concurrency (three requests in flight; override
+ *          with the fw_ext_site_migration_default_streams filter), while the
+ *          connection test, when it has been run, still overrides that with the
+ *          measured best. The change is self-correcting: the per-stage throttle
+ *          halves the stream count whenever the destination runs short of
+ *          memory, and the transport falls back to sequential sending when
+ *          concurrent requests are unavailable — so the worst case degrades to
+ *          the previous single-stream behaviour on its own.
+ *
  * 1.0.32 - "Finish migration" in wp-admin, for hosts that only allow PHP files
  *          to be written from there. Some managed hosts (WP Engine is the
  *          confirmed one) refuse to create .php files in a request like the

@@ -1793,11 +1793,22 @@ class FW_SM_Runner {
 	/**
 	 * How many requests to keep in flight at once.
 	 *
-	 * Measured, never assumed. The connection test sends the same payload over
-	 * one, four, and eight connections; if the link were already saturated the
-	 * throughput would not move, and opening more connections would only add
-	 * load to the destination for nothing. Concurrency is used only where it
-	 * was shown to help, and only up to the point where it stopped helping.
+	 * When the connection test HAS been run, its measurement wins: it sends the
+	 * same payload over one, four, and eight connections, and concurrency is used
+	 * only where it was shown to help (a link already saturated shows no gain, so
+	 * extra connections would only add load to the destination for nothing).
+	 *
+	 * When it has NOT been run, the default is a small, safe concurrency rather
+	 * than a single serial stream. On any real link to a remote destination a
+	 * lone connection sits idle between round trips (bandwidth-delay product), so
+	 * one-request-at-a-time transfers are needlessly slow — the "incredibly slow"
+	 * symptom users hit when they migrate without first running the test. A few
+	 * connections in flight fill that idle time. This default is deliberately
+	 * conservative and self-correcting: handle_failure() halves the stream cap
+	 * whenever the destination runs short of memory, and post_many() falls back
+	 * to sequential sending when concurrent transport is unavailable — so the
+	 * worst case degrades to today's single-stream behaviour on its own.
+	 * Override with the `fw_ext_site_migration_default_streams` filter.
 	 *
 	 * @return int At least 1.
 	 */
@@ -1805,7 +1816,9 @@ class FW_SM_Runner {
 		$diag = get_option( 'fw_sm_diagnostic', null );
 
 		if ( ! is_array( $diag ) || empty( $diag['parallel'] ) ) {
-			return 1;
+			$default = (int) apply_filters( 'fw_ext_site_migration_default_streams', 3 );
+
+			return max( 1, min( 8, $default ) );
 		}
 
 		$best      = 1;
